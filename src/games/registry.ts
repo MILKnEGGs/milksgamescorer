@@ -46,6 +46,16 @@ export const GAMES: Game[] = [
     emoji: '✋',
     load: () => import('./tap4/Tap4.svelte'),
   },
+  {
+    id: 'cardgame',
+    name: 'Card Game',
+    blurb: 'Any game scored in rounds: Euchre, Spades, Hearts and more. Players or teams, any target.',
+    players: '2–12 players or teams',
+    bg: '#1b6b3d',
+    ink: '#f6f2e7',
+    emoji: '♠️',
+    load: () => import('./cardgame/CardGame.svelte'),
+  },
 ];
 
 export const gameById = (id: string) => GAMES.find((g) => g.id === id);

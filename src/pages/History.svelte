@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GAMES } from '../games/registry';
+  import { gameById } from '../games/registry';
   import { deleteResult, history, resultText, statsFor, winnersOf } from '../lib/history.svelte';
   import { rank } from '../lib/rank';
   import { copyText, shortDate } from '../lib/share';
@@ -11,7 +11,15 @@
   let confirmDelete = $state<string | null>(null);
   let copied = $state<string | null>(null);
 
-  const played = $derived(GAMES.filter((g) => history.entries.some((e) => e.gameId === g.id)));
+  // One group per game, and per name for Card Game ("cardgame:euchre"), newest name wins.
+  const played = $derived.by(() => {
+    const groups = new Map<string, { id: string; name: string; emoji: string }>();
+    for (const e of history.entries) {
+      if (!groups.has(e.gameId))
+        groups.set(e.gameId, { id: e.gameId, name: e.gameName, emoji: gameById(e.gameId.split(':')[0])?.emoji ?? '🎲' });
+    }
+    return [...groups.values()];
+  });
   const entries = $derived(history.entries.filter((e) => filter === 'all' || e.gameId === filter));
   const statGames = $derived(filter === 'all' ? played : played.filter((g) => g.id === filter));
 

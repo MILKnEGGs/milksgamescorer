@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Round-by-round score sheet shared by Flip 7 and Tap 4: one column per player, a row per
+  // Round-by-round score sheet shared by Flip 7, Tap 4 and Card Game: one column per player (or team), a row per
   // round, totals along the bottom and a banner once someone reaches the target. Each game
   // wraps this in its own colours (CSS variables) and passes its own keys, logo and rules.
   import type { Snippet } from 'svelte';
@@ -9,16 +9,20 @@
   import Modal from '../../components/Modal.svelte';
   import PlayerSetup from '../../components/PlayerSetup.svelte';
   import Results from '../../components/Results.svelte';
+  import Segmented from '../../components/Segmented.svelte';
   import Stepper from '../../components/Stepper.svelte';
-  import { applyKey, cellHasSum, cellValue } from '../../lib/cell';
+  import { applyKey, cellHasSum, cellSumText, cellValue } from '../../lib/cell';
   import { resultText, type HistoryEntry } from '../../lib/history.svelte';
   import type { Player } from '../../lib/players.svelte';
   import { leaders } from '../../lib/rank';
   import { copyText } from '../../lib/share';
   import { keepAwake } from '../../lib/wakeLock';
+  import { pairTeams } from './teams';
   import { checkpoint, finishSession, gameStore, startSession, undo } from '../session.svelte';
 
-  export type RoundOpts = { target: number };
+  /** target 0 means play with no target. teams pairs seats 1 & 3, 2 & 4 (or 1 & 4 … with six). */
+  export type RoundOpts = { target: number; teams: boolean };
+
   type Data = { rounds: string[][]; cursor: { r: number; p: number } | null };
 
   let {
@@ -32,6 +36,9 @@
     logo,
     decor,
     rules,
+    storeId,
+    teamsOption = false,
+    extraOptions,
   }: {
     game: { id: string; name: string; lowWins: boolean };
     defaultTarget: number;
@@ -44,10 +51,16 @@
     logo: Snippet;
     decor?: Snippet;
     rules: Snippet;
+    /** Where the sheet is saved, when the history id (game.id) varies, as in Card Game. */
+    storeId?: string;
+    /** Offer "Players / Teams" at setup. */
+    teamsOption?: boolean;
+    /** More setup options, shown above the target. */
+    extraOptions?: Snippet;
   } = $props();
 
   // svelte-ignore state_referenced_locally
-  const store = gameStore<Data, RoundOpts>(game.id, { target: defaultTarget });
+  const store = gameStore<Data, RoundOpts>(storeId ?? game.id, { target: defaultTarget, teams: false });
 
   const s = $derived(store.session);
   const target = $derived(store.options.target);
@@ -70,7 +83,9 @@
     return s.data.rounds.map((row) => row.map((c, p) => (acc[p] += cellValue(c) ?? 0)));
   });
   const lead = $derived(filledRows ? leaders(totals, game.lowWins) : new Set<number>());
-  const reached = $derived(s ? s.players.filter((_, i) => totals[i] >= target) : []);
+  const hit = (i: number) => target > 0 && totals[i] >= target;
+  const reached = $derived(s ? s.players.filter((_, i) => hit(i)) : []);
+  const teams = $derived(teamsOption && !!store.options.teams);
   const lastRow = $derived(s && shownRows ? s.data.rounds[shownRows - 1] : undefined);
   const roundDone = $derived(!!lastRow && lastRow.every((c) => c !== ''));
 
@@ -83,9 +98,12 @@
 
   const blankRow = (n: number) => Array.from({ length: n }, () => '');
 
-  function start(players: Player[]) {
-    startSession(store, players, { rounds: [blankRow(players.length)], cursor: { r: 0, p: 0 } });
+  function begin(columns: Player[], seatIds: string[]) {
+    startSession(store, columns, { rounds: [blankRow(columns.length)], cursor: { r: 0, p: 0 } }, seatIds);
     results = null;
+  }
+  function start(players: Player[]) {
+    begin(teams ? pairTeams(players) : players, players.map((p) => p.id));
   }
   function setCursor(next: { r: number; p: number } | null) {
     if (!s) return;
@@ -128,7 +146,7 @@
     menu = false;
     setCursor(null);
     trimmed();
-    results = finishSession(store, game, totals, `${filledRows} round${filledRows === 1 ? '' : 's'} · target ${target}`);
+    results = finishSession(store, game, totals, `${filledRows} round${filledRows === 1 ? '' : 's'}${target > 0 ? ` · target ${target}` : ''}`);
   }
   async function copySoFar() {
     if (!s) return;
@@ -139,7 +157,7 @@
     menu = false;
   }
   function again() {
-    if (s) start(s.players);
+    if (s) begin(s.players, store.lastPlayers);
     menu = false;
   }
   function newPlayers() {
@@ -156,7 +174,16 @@
 </script>
 
 {#if !s}
-  <PlayerSetup title={game.name} {min} {max} initialIds={store.lastPlayers} onstart={start} {onexit} {decor}>
+  <PlayerSetup
+    title={game.name}
+    min={teams ? Math.max(min, 4) : min}
+    {max}
+    initialIds={store.lastPlayers}
+    onstart={start}
+    {onexit}
+    {decor}
+    problem={(n) => (teams && n % 2 ? 'Teams need an even number' : null)}
+  >
     {#snippet options()}{@render opts()}{/snippet}
   </PlayerSetup>
 {:else}
@@ -199,7 +226,7 @@
                     onclick={() => setCursor({ r, p: i })}
                   >
                     <span class="v">{show(raw)}</span>
-                    {#if cellHasSum(raw)}<span class="sum">{raw.replace(/\+$/, '').replaceAll('+', '+')}</span>
+                    {#if cellHasSum(raw)}<span class="sum">{cellSumText(raw)}</span>
                     {:else if r > 0 && raw !== ''}<span class="run">{running[r][i]}</span>{/if}
                   </button>
                 </td>
@@ -211,10 +238,10 @@
           <tr>
             <th class="rn">Σ</th>
             {#each s.players as p, i (p.id)}
-              <td class="total" class:lead={lead.has(i)} class:hit={totals[i] >= target} style:--pc={p.color}>
+              <td class="total" class:lead={lead.has(i)} class:hit={hit(i)} style:--pc={p.color}>
                 {#if lead.has(i)}<span class="crown" aria-label="Leading">👑</span>{/if}
                 <span class="t">{totals[i]}</span>
-                {#if totals[i] >= target}<span class="flag">🎯</span>{/if}
+                {#if hit(i)}<span class="flag">🎯</span>{/if}
               </td>
             {/each}
           </tr>
@@ -265,9 +292,16 @@
 {/if}
 
 {#snippet opts()}
+  {#if extraOptions}{@render extraOptions()}{/if}
+  {#if teamsOption && !s}
+    <div class="opt">
+      <span>Play as<small>Teams pair seats 1 & 3, 2 & 4</small></span>
+      <Segmented label="Players or teams" bind:value={store.options.teams} options={[{ value: false, label: 'Players' }, { value: true, label: 'Teams' }]} />
+    </div>
+  {/if}
   <div class="opt">
-    <span>Target score<small>Game ends after the round someone reaches it</small></span>
-    <Stepper label="Target score" bind:value={store.options.target} min={10} max={2000} step={10} />
+    <span>Target score<small>{target > 0 ? 'Game ends after the round someone reaches it' : 'No target: finish whenever you like'}</small></span>
+    <Stepper label="Target score" bind:value={store.options.target} min={0} max={5000} step={store.options.target >= 100 ? 10 : 1} />
   </div>
 {/snippet}
 

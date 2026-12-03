@@ -10,7 +10,7 @@
   import PlayerSetup from '../../components/PlayerSetup.svelte';
   import Results from '../../components/Results.svelte';
   import Segmented from '../../components/Segmented.svelte';
-  import { applyKey, cellHasSum, cellValue } from '../../lib/cell';
+  import { applyKey, cellHasSum, cellSumText, cellValue } from '../../lib/cell';
   import { resultText, type HistoryEntry } from '../../lib/history.svelte';
   import type { Player } from '../../lib/players.svelte';
   import { leaders } from '../../lib/rank';
@@ -186,7 +186,7 @@
                   onclick={() => setCursor({ p: i, c: r.id })}
                 >
                   <span class="v">{cellValue(raw) ?? ''}</span>
-                  {#if cellHasSum(raw)}<span class="sum">{raw.replace(/\+$/, '').replaceAll('+', ' + ')}</span>{/if}
+                  {#if cellHasSum(raw)}<span class="sum">{cellSumText(raw)}</span>{/if}
                 </button>
               {/each}
             {/each}

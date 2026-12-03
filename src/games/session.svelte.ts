@@ -23,12 +23,19 @@ export type GameStore<D, O> = {
 
 const UNDO_LIMIT = 40;
 
+// One live store per game, so a game's wrapper and the shared sheet inside it see the same state.
+const stores = new Map<string, unknown>();
+
 export function gameStore<D, O extends object>(gameId: string, defaults: O): GameStore<D, O> {
-  return persisted<GameStore<D, O>>(
+  const cached = stores.get(gameId);
+  if (cached) return cached as GameStore<D, O>;
+  const store = persisted<GameStore<D, O>>(
     `game:${gameId}`,
     () => ({ session: null, options: { ...defaults }, lastPlayers: [], undo: [] }),
     (v) => ({ ...v, options: { ...defaults, ...v.options } }),
   );
+  stores.set(gameId, store);
+  return store;
 }
 
 export function hasSession(gameId: string): boolean {
@@ -39,9 +46,10 @@ export function hasSession(gameId: string): boolean {
   }
 }
 
-export function startSession<D, O>(store: GameStore<D, O>, players: Player[], data: D) {
+/** `players` are the sheet's columns; `seatIds` (the saved players picked) default to their ids. */
+export function startSession<D, O>(store: GameStore<D, O>, players: Player[], data: D, seatIds?: string[]) {
   store.session = { id: uid(), players: players.map((p) => ({ ...p })), startedAt: Date.now(), data };
-  store.lastPlayers = players.map((p) => p.id);
+  store.lastPlayers = seatIds ?? players.map((p) => p.id);
   store.undo = [];
 }
 

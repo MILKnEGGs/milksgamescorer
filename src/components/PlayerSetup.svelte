@@ -12,6 +12,7 @@
     onexit,
     options,
     decor,
+    problem,
   }: {
     title: string;
     min: number;
@@ -21,6 +22,8 @@
     onexit: () => void;
     options?: Snippet;
     decor?: Snippet;
+    /** Extra rule for the player count, e.g. teams need an even number. Returns the message to show. */
+    problem?: (count: number) => string | null;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -30,7 +33,8 @@
   const chosen = $derived(seats.map((id) => playerById(id)).filter((p): p is Player => !!p));
   const others = $derived(players.list.filter((p) => !seats.includes(p.id)));
   const full = $derived(seats.length >= max);
-  const ready = $derived(chosen.length >= min && chosen.length <= max);
+  const issue = $derived(chosen.length >= min ? (problem?.(chosen.length) ?? null) : null);
+  const ready = $derived(chosen.length >= min && chosen.length <= max && !issue);
 
   function add(e?: Event) {
     e?.preventDefault();
@@ -107,7 +111,7 @@
 
   <div class="go">
     <button class="start" disabled={!ready} onclick={() => onstart(chosen)}>
-      {#if chosen.length < min}Add {min - chosen.length} more player{min - chosen.length === 1 ? '' : 's'}{:else}Start scoring ▶{/if}
+      {#if chosen.length < min}Add {min - chosen.length} more player{min - chosen.length === 1 ? '' : 's'}{:else if issue}{issue}{:else}Start scoring ▶{/if}
     </button>
   </div>
 </div>

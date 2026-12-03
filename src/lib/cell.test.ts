@@ -25,3 +25,14 @@ describe('cell', () => {
     expect(type(['9', '=14'])).toBe('14');
   });
 });
+
+describe('minus', () => {
+  it('subtracts and goes negative', () => {
+    expect(cellValue(type(['-', '4', '0']))).toBe(-40);
+    expect(cellValue(type(['8', '0', '-', '3', '0']))).toBe(50);
+    expect(type(['3', '-', '+'])).toBe('3+');
+    expect(type(['-', '+'])).toBe('');
+    expect(type(['9', '-', '0', '5'])).toBe('9-5');
+    expect(cellValue('5-')).toBe(5);
+  });
+});
