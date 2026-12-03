@@ -41,7 +41,7 @@
     <div class="value" class:bust={raw === 'B'}>
       {shown}{#if total !== null}<span class="eq"> = {total}</span>{/if}
     </div>
-    <button class="close" aria-label="Hide keypad" onclick={onclose}>⌄</button>
+    <button class="close" aria-label="Hide keypad" onclick={onclose}>▾</button>
   </div>
   {#if extra}<div class="extra">{@render extra()}</div>{/if}
   <div class="keys">

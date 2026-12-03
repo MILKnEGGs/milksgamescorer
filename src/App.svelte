@@ -72,7 +72,7 @@
 
     <footer>
       <p>Tip: on iPhone, open this in Safari and use Share → Add to Home Screen.</p>
-      <p class="ver">v{__APP_VERSION__} · Scores stay on this device.</p>
+      <p class="ver">v{__APP_VERSION__} · Scores stay on this device. · <a href="https://milkneggs.github.io/pitch/milksgamescorer.html" target="_blank" rel="noopener">See what it does</a></p>
     </footer>
   </main>
 {/if}
