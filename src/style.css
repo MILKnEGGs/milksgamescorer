@@ -1,0 +1,65 @@
+/* Milk's Game Scorer: a dark shell around game sheets that each wear their own game's colours.
+   Shared components read the --g-* variables, which every game sets on its wrapper. */
+
+:root {
+  --bg: #15171d;
+  --surface: #1e2129;
+  --surface-2: #282c36;
+  --text: #f4f4f5;
+  --muted: #9aa0ad;
+  --border: #2f333e;
+  --radius: 16px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --g-bg: var(--bg);
+  --g-panel: var(--surface);
+  --g-ink: var(--text);
+  --g-muted: var(--muted);
+  --g-line: var(--border);
+  --g-accent: #f5b301;
+  --g-accent-ink: #15171d;
+  --g-font: var(--font);
+  --g-display: var(--font);
+  --g-key: var(--surface-2);
+  --g-key-ink: var(--text);
+  --g-dock: var(--surface);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.4 var(--font);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input,
+select {
+  font: inherit;
+  /* 16px stops iOS from zooming into the field. */
+  font-size: 16px;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
