@@ -4,7 +4,9 @@
 import { persisted } from './persisted.svelte';
 import { rank } from './rank';
 
-export type ResultRow = { playerId: string; name: string; color: string; score: number };
+import type { Player } from './players.svelte';
+
+export type ResultRow = { playerId: string; name: string; color: string; score: number; stats?: Record<string, number> };
 export type HistoryEntry = {
   id: string;
   gameId: string;
@@ -14,6 +16,8 @@ export type HistoryEntry = {
   results: ResultRow[];
   /** Extra line for the shared text, e.g. "6 rounds". */
   note?: string;
+  /** The finished sheet (players, data, options), for "Reopen to fix". */
+  sheet?: { players: Player[]; data: unknown; options: unknown };
 };
 
 export const history = persisted('history', () => ({ entries: [] as HistoryEntry[] }));

@@ -4,6 +4,7 @@
   import '@fontsource/alegreya/latin-800.css';
   import Segmented from '../../components/Segmented.svelte';
   import RoundGame, { type RoundOpts } from '../rounds/RoundGame.svelte';
+  import { cardRecords } from '../rounds/records';
   import { gameStore } from '../session.svelte';
 
   let { onexit }: { onexit: () => void } = $props();
@@ -50,6 +51,14 @@
   const SUITS = ['♠', '♥', '♣', '♦'];
 </script>
 
+{#snippet presets()}
+  <div class="presets">
+    {#each [...PRESETS, ...o.saved] as p (p.name)}
+      <button class:on={o.name.trim().toLowerCase() === p.name.toLowerCase()} onclick={() => apply(p)}>{p.name}</button>
+    {/each}
+  </div>
+{/snippet}
+
 <div class="cards">
   <RoundGame
     storeId="cardgame"
@@ -60,6 +69,7 @@
     teamsOption
     keys={[{ label: '− Minus', key: '-' }]}
     keyHint="Round points, − to subtract"
+    records={cardRecords(o.lowWins)}
     {onexit}
   >
     {#snippet logo()}
@@ -74,14 +84,14 @@
         {/each}
       </div>
     {/snippet}
+    {#snippet homeBar()}
+      <div class="homebar">
+        <span>Records and games for:</span>
+        {@render presets()}
+      </div>
+    {/snippet}
     {#snippet extraOptions()}
-      {#if !store.session}
-        <div class="presets">
-          {#each [...PRESETS, ...o.saved] as p (p.name)}
-            <button class:on={o.name.trim().toLowerCase() === p.name.toLowerCase()} onclick={() => apply(p)}>{p.name}</button>
-          {/each}
-        </div>
-      {/if}
+      {#if !store.session}{@render presets()}{/if}
       <div class="opt">
         <span>Game name<small>{isPreset(o.name) || !o.name.trim() ? 'Wins are counted per game name' : 'New game: saved as a preset when you start'}</small></span>
         <input class="name" bind:value={o.name} placeholder="e.g. Pashaw" maxlength="30" />
@@ -173,6 +183,14 @@
   }
   .st {
     font-size: 24px;
+  }
+  .homebar {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--g-muted);
+  }
+  .homebar .presets {
+    margin-top: 6px;
   }
   .presets {
     display: flex;

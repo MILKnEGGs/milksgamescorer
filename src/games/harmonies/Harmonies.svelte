@@ -4,20 +4,22 @@
   import '@fontsource/alegreya/latin-500.css';
   import '@fontsource/alegreya/latin-800.css';
   import GameBar from '../../components/GameBar.svelte';
+  import GameHome from '../../components/GameHome.svelte';
   import GameMenu from '../../components/GameMenu.svelte';
   import Keypad from '../../components/Keypad.svelte';
   import Modal from '../../components/Modal.svelte';
   import PlayerSetup from '../../components/PlayerSetup.svelte';
   import Results from '../../components/Results.svelte';
   import Segmented from '../../components/Segmented.svelte';
-  import { applyKey, cellHasSum, cellSumText, cellValue } from '../../lib/cell';
-  import { resultText, type HistoryEntry } from '../../lib/history.svelte';
+  import { applyKey, cellHasSum, cellSumText, cellTerms, cellValue } from '../../lib/cell';
+  import { history, resultText, type HistoryEntry } from '../../lib/history.svelte';
   import type { Player } from '../../lib/players.svelte';
   import { leaders } from '../../lib/rank';
   import { copyText } from '../../lib/share';
   import { keepAwake } from '../../lib/wakeLock';
-  import { checkpoint, finishSession, gameStore, startSession, undo } from '../session.svelte';
+  import { checkpoint, finishSession, gameStore, reopenSession, startSession, undo } from '../session.svelte';
   import Icon from './Icon.svelte';
+  import { HARMONIES_RECORDS } from './records';
   import { GROUP_POINTS, riverPoints, STACK_POINTS, type CatId } from './scoring';
 
   let { onexit }: { onexit: () => void } = $props();
@@ -55,6 +57,12 @@
   const cur = $derived(s?.data.cursor ?? null);
   const curIndex = $derived(cur ? order.findIndex((o) => o.p === cur.p && o.c === cur.c) : -1);
 
+  // The game's dashboard comes first; "play" is setup or the pad.
+  let view = $state<'home' | 'play'>('home');
+  const entries = $derived(history.entries.filter((e) => e.gameId === GAME.id));
+  const live = $derived(
+    s ? (s.finishedAt ? 'Finished · tap to see the pad' : `${s.players.map((p) => p.name).join(', ')}${anyScore ? ' · scoring' : ''}`) : null,
+  );
   let menu = $state(false);
   let rules = $state(false);
   let results = $state<HistoryEntry | null>(null);
@@ -106,7 +114,13 @@
   function finish() {
     menu = false;
     setCursor(null);
-    results = finishSession(store, GAME, totals);
+    const LANDSCAPES: CatId[] = ['trees', 'mountains', 'fields', 'buildings', 'water'];
+    const stats = (s?.data.cells ?? []).map((c) => ({
+      ...Object.fromEntries(rows.map((r) => [r.id, cellValue(c[r.id] ?? '') ?? 0])),
+      animalCards: cellTerms(c.animals ?? '').filter((t) => t > 0).length,
+      allScored: LANDSCAPES.every((id) => (cellValue(c[id] ?? '') ?? 0) > 0) ? 1 : 0,
+    }));
+    results = finishSession(store, GAME, totals, undefined, stats);
   }
   async function copySoFar() {
     if (!s) return;
@@ -127,8 +141,19 @@
   }
   function done() {
     store.session = null;
-    onexit();
+    results = null;
+    view = 'home';
   }
+  function reopen(e: HistoryEntry) {
+    if (reopenSession(store, e)) {
+      results = null;
+      view = 'play';
+    }
+  }
+  const toHome = () => {
+    menu = false;
+    view = 'home';
+  };
 
   const hint: Record<CatId, string> = {
     animals: 'Top uncovered number on each card · + between cards',
@@ -143,20 +168,33 @@
 </script>
 
 <div class="harm">
-  {#if !s}
-    <PlayerSetup title="Harmonies" min={1} max={4} initialIds={store.lastPlayers} onstart={start} {onexit}>
-      {#snippet decor()}
-        <div class="tokens" aria-hidden="true">
-          {#each ['trees', 'mountains', 'fields', 'buildings', 'water'] as const as id (id)}<Icon {id} size={40} />{/each}
-        </div>
-      {/snippet}
+  {#if view === 'home'}
+    <GameHome
+      title="Harmonies"
+      {entries}
+      records={HARMONIES_RECORDS}
+      {live}
+      {onexit}
+      {decor}
+      onresume={() => (view = 'play')}
+      onnew={() => {
+        store.session = null;
+        results = null;
+        view = 'play';
+      }}
+      onreopen={reopen}
+    >
+      {#snippet logo()}<span class="logo">Harmonies</span>{/snippet}
+    </GameHome>
+  {:else if !s}
+    <PlayerSetup title="Harmonies" min={1} max={4} initialIds={store.lastPlayers} onstart={start} onexit={toHome} {decor}>
       {#snippet options()}
         {@render opts()}
       {/snippet}
     </PlayerSetup>
   {:else}
     <div class="screen">
-      <GameBar title="Harmonies" {onexit} onundo={doUndo} canUndo={store.undo.length > 0} onrules={() => (rules = true)} onmenu={() => (menu = true)}>
+      <GameBar title="Harmonies" onexit={toHome} onundo={doUndo} canUndo={store.undo.length > 0} onrules={() => (rules = true)} onmenu={() => (menu = true)}>
         {#snippet logo()}<span class="logo">Harmonies</span>{/snippet}
       </GameBar>
 
@@ -274,6 +312,12 @@
     </Modal>
   {/if}
 </div>
+
+{#snippet decor()}
+  <div class="tokens" aria-hidden="true">
+    {#each ['trees', 'mountains', 'fields', 'buildings', 'water'] as const as id (id)}<Icon {id} size={40} />{/each}
+  </div>
+{/snippet}
 
 {#snippet opts()}
   <div class="opt">

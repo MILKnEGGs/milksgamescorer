@@ -4,6 +4,7 @@
   import '@fontsource/fredoka/latin-500.css';
   import '@fontsource/fredoka/latin-700.css';
   import RoundGame from '../rounds/RoundGame.svelte';
+  import { FLIP7_RECORDS } from '../rounds/records';
 
   let { onexit }: { onexit: () => void } = $props();
   const LOGO = ['F', 'L', 'I', 'P', ' ', '7'];
@@ -22,6 +23,7 @@
       { label: '7️⃣ Flip 7 +15', key: '+15' },
     ]}
     keyHint="Round score, BUST = 0"
+    records={FLIP7_RECORDS}
     {onexit}
   >
     {#snippet logo()}

@@ -12,7 +12,7 @@ is scored on one screen, from a phone or a small tablet.
   Players or partnership teams, any target or none, highest or lowest wins, and a minus key. Each name
   keeps its own history.
 
-Shared features: saved players, a game in progress that survives closing the app, undo and
+Shared features: a dashboard per game with a Hall of Fame and its past games (reopen to fix, or delete), saved players, a game in progress that survives closing the app, undo and
 editing any box, a scoring cheat sheet, the screen kept awake, copyable results, and history
 with win counts per player. All data stays in the browser's localStorage.
 

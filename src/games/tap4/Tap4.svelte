@@ -3,6 +3,7 @@
   // after the round someone reaches the target (150); lowest total wins. Loud and slappy.
   import '@fontsource/bangers/latin-400.css';
   import RoundGame from '../rounds/RoundGame.svelte';
+  import { TAP4_RECORDS } from '../rounds/records';
 
   let { onexit }: { onexit: () => void } = $props();
 </script>
@@ -18,6 +19,7 @@
       { label: 'Tap Out +30', key: '+30' },
     ]}
     keyHint="Cards left in hand + piles"
+    records={TAP4_RECORDS}
     {onexit}
   >
     {#snippet logo()}<span class="logo">TAP <span class="four">4</span>!</span>{/snippet}

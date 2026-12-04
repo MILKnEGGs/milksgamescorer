@@ -53,6 +53,16 @@ export function startSession<D, O>(store: GameStore<D, O>, players: Player[], da
   store.undo = [];
 }
 
+/** Load a finished game back onto the sheet. Finishing it again updates the same history entry. */
+export function reopenSession<D, O>(store: GameStore<D, O>, entry: HistoryEntry): boolean {
+  const sheet = entry.sheet;
+  if (!sheet) return false;
+  store.options = { ...store.options, ...(sheet.options as O) };
+  store.session = { id: entry.id, players: sheet.players.map((p) => ({ ...p })), startedAt: entry.date, data: JSON.parse(JSON.stringify(sheet.data)) as D };
+  store.undo = [];
+  return true;
+}
+
 /** Remember the sheet as it is now, before a change. */
 export function checkpoint<D, O>(store: GameStore<D, O>) {
   if (!store.session) return;
@@ -70,6 +80,8 @@ export function finishSession<D, O>(
   game: { id: string; name: string; lowWins: boolean },
   scores: number[],
   note?: string,
+  /** Per-column numbers for the Hall of Fame, e.g. { trees: 14, animalCards: 3 }. */
+  stats?: Record<string, number>[],
 ): HistoryEntry | null {
   const s = store.session;
   if (!s) return null;
@@ -81,7 +93,9 @@ export function finishSession<D, O>(
     date: s.startedAt,
     lowWins: game.lowWins,
     note,
-    results: s.players.map((p, i) => ({ playerId: p.id, name: p.name, color: p.color, score: scores[i] ?? 0 })),
+    results: s.players.map((p, i) => ({ playerId: p.id, name: p.name, color: p.color, score: scores[i] ?? 0, stats: stats?.[i] })),
+    // The whole sheet, so the game can be reopened later to fix a mistake.
+    sheet: { players: $state.snapshot(s.players), data: $state.snapshot(s.data), options: $state.snapshot(store.options) },
   };
   saveResult(entry);
   return entry;

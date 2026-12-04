@@ -4,6 +4,7 @@
   // wraps this in its own colours (CSS variables) and passes its own keys, logo and rules.
   import type { Snippet } from 'svelte';
   import GameBar from '../../components/GameBar.svelte';
+  import GameHome from '../../components/GameHome.svelte';
   import GameMenu from '../../components/GameMenu.svelte';
   import Keypad from '../../components/Keypad.svelte';
   import Modal from '../../components/Modal.svelte';
@@ -12,13 +13,15 @@
   import Segmented from '../../components/Segmented.svelte';
   import Stepper from '../../components/Stepper.svelte';
   import { applyKey, cellHasSum, cellSumText, cellValue } from '../../lib/cell';
-  import { resultText, type HistoryEntry } from '../../lib/history.svelte';
+  import { history, resultText, type HistoryEntry } from '../../lib/history.svelte';
+  import type { RecordDef } from '../../lib/records';
   import type { Player } from '../../lib/players.svelte';
   import { leaders } from '../../lib/rank';
   import { copyText } from '../../lib/share';
   import { keepAwake } from '../../lib/wakeLock';
   import { pairTeams } from './teams';
-  import { checkpoint, finishSession, gameStore, startSession, undo } from '../session.svelte';
+  import { roundStats } from './stats';
+  import { checkpoint, finishSession, gameStore, reopenSession, startSession, undo } from '../session.svelte';
 
   /** target 0 means play with no target. teams pairs seats 1 & 3, 2 & 4 (or 1 & 4 … with six). */
   export type RoundOpts = { target: number; teams: boolean };
@@ -39,6 +42,8 @@
     storeId,
     teamsOption = false,
     extraOptions,
+    records,
+    homeBar,
   }: {
     game: { id: string; name: string; lowWins: boolean };
     defaultTarget: number;
@@ -57,6 +62,10 @@
     teamsOption?: boolean;
     /** More setup options, shown above the target. */
     extraOptions?: Snippet;
+    /** Hall of Fame records for this game's dashboard. */
+    records: RecordDef[];
+    /** Extra controls on the dashboard, e.g. Card Game's game-name chips. */
+    homeBar?: Snippet;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -89,6 +98,12 @@
   const lastRow = $derived(s && shownRows ? s.data.rounds[shownRows - 1] : undefined);
   const roundDone = $derived(!!lastRow && lastRow.every((c) => c !== ''));
 
+  // The game's dashboard comes first; "play" is setup or the sheet.
+  let view = $state<'home' | 'play'>('home');
+  const entries = $derived(history.entries.filter((e) => e.gameId === game.id));
+  const live = $derived(
+    s ? (s.finishedAt ? 'Finished · tap to see the sheet' : `${filledRows} round${filledRows === 1 ? '' : 's'} played · ${s.players.map((p) => p.name).join(', ')}`) : null,
+  );
   let menu = $state(false);
   let showRules = $state(false);
   let results = $state<HistoryEntry | null>(null);
@@ -146,7 +161,13 @@
     menu = false;
     setCursor(null);
     trimmed();
-    results = finishSession(store, game, totals, `${filledRows} round${filledRows === 1 ? '' : 's'}${target > 0 ? ` · target ${target}` : ''}`);
+    results = finishSession(
+      store,
+      game,
+      totals,
+      `${filledRows} round${filledRows === 1 ? '' : 's'}${target > 0 ? ` · target ${target}` : ''}`,
+      roundStats(s?.data.rounds ?? [], s?.players.length ?? 0),
+    );
   }
   async function copySoFar() {
     if (!s) return;
@@ -167,20 +188,49 @@
   }
   function done() {
     store.session = null;
-    onexit();
+    results = null;
+    view = 'home';
   }
+  function reopen(e: HistoryEntry) {
+    if (reopenSession(store, e)) {
+      results = null;
+      view = 'play';
+    }
+  }
+  const toHome = () => {
+    menu = false;
+    view = 'home';
+  };
   const show = (raw: string) => (raw === 'B' ? 'BUST' : (cellValue(raw) ?? ''));
   const best = $derived(game.lowWins ? 'lowest' : 'highest');
 </script>
 
-{#if !s}
+{#if view === 'home'}
+  <GameHome
+    title={game.name}
+    {entries}
+    {records}
+    {live}
+    {logo}
+    {decor}
+    bar={homeBar}
+    {onexit}
+    onresume={() => (view = 'play')}
+    onnew={() => {
+      store.session = null;
+      results = null;
+      view = 'play';
+    }}
+    onreopen={reopen}
+  />
+{:else if !s}
   <PlayerSetup
     title={game.name}
     min={teams ? Math.max(min, 4) : min}
     {max}
     initialIds={store.lastPlayers}
     onstart={start}
-    {onexit}
+    onexit={toHome}
     {decor}
     problem={(n) => (teams && n % 2 ? 'Teams need an even number' : null)}
   >
@@ -188,7 +238,7 @@
   </PlayerSetup>
 {:else}
   <div class="screen">
-    <GameBar title={game.name} {onexit} onundo={doUndo} canUndo={store.undo.length > 0} onrules={() => (showRules = true)} onmenu={() => (menu = true)} {logo} />
+    <GameBar title={game.name} onexit={toHome} onundo={doUndo} canUndo={store.undo.length > 0} onrules={() => (showRules = true)} onmenu={() => (menu = true)} {logo} />
 
     {#if reached.length}
       <div class="banner">
